@@ -76,11 +76,11 @@ T = struct2table(allImgsParams);
 
 % Reorganize and calibrate table columns
 T_res = T(:,[25,1:14,26,15:24]); % Reorder columns for logical grouping
-T_res(:,[2:10,12:16,19]) = T_res(:,[2:10,12:16,19]) .* imageResFactor; % Convert pixels to um
+T_res(:,[2:10,12:15,19]) = T_res(:,[2:10,12:15,19]) .* imageResFactor; % Convert pixels to um (totalSkelLength, col 16, is already in um)
 T_res(:,26) = T_res(:,26) .* (imageResFactor^2); % Convert area to um^2
 
 % Calculate derived metric: Area-to-Length ratio
-T_res.overallRatioAreaLength = T_res.percMyoArea .* T_res.areaImage ./ T_res.totalSkelLength;
+T_res.overallRatioAreaLength = (T_res.percMyoArea ./ 100) .* T_res.areaImage ./ T_res.totalSkelLength; % myotube area (um^2) / skeleton length (um)
 
 %% 5. Export Results
 % Save detailed features per fibre

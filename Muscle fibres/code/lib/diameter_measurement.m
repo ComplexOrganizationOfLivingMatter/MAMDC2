@@ -17,9 +17,9 @@ function [aveg_meanDiam, std_meanDiam, max_maxDiam, aveg_maxDiam, ....
     %% 1. Distance Transform Calculation
     % Compute the Euclidean Distance Transform (EDT). For every foreground 
     % pixel, D contains the distance to the nearest background pixel.
-    % Note: This value represents the 'radius'; we multiply by 2 later or 
-    % treat as half-width metrics.
-    D = bwdist(~BW_clean); 
+    % Note: the EDT at the skeleton is the distance to the nearest edge,
+    % i.e. the half-width (radius). It is multiplied by 2 to obtain the diameter.
+    D = 2 * bwdist(~BW_clean); % diameter = 2 x half-width 
 
     for nSkel = 1:numSkel
         % Isolate the current individual fibre skeleton
