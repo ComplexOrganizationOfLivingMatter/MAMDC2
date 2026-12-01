@@ -16,6 +16,8 @@ segmentedNucleiPath = fullfile('..','results','segmentedNuclei_rz05');
 extractedFeaturesPath = fullfile('..','results','extractedFeatures');
 
 % Initialize image list and physical resolution settings
+if ~exist(extractedFeaturesPath, 'dir'), mkdir(extractedFeaturesPath); end
+
 listOfImageNames = dir(fullfile(inferredImagesPath, '*.tif'));
 nOfImages = size(listOfImageNames,1);
 imageResFactor = 0.2525251; % Pixel width calibration (um/pixel)
@@ -74,19 +76,48 @@ end
 % Convert structure array to table for statistical export
 T = struct2table(allImgsParams);
 
-% Reorganize and calibrate table columns
-T_res = T(:,[25,1:14,26,15:24]); % Reorder columns for logical grouping
-T_res(:,[2:10,12:15,19]) = T_res(:,[2:10,12:15,19]) .* imageResFactor; % Convert pixels to um (totalSkelLength, col 16, is already in um)
-T_res(:,26) = T_res(:,26) .* (imageResFactor^2); % Convert area to um^2
+% Convert pixel-based lengths to um (totalSkelLength is already in um)
+lengthVars = {'aveg_meanDiam','std_meanDiam','max_maxDiam','aveg_maxDiam','std_maxDiam', ...
+    'aveg_stdDiam','std_stdDiam','avg_diamWholeCulture','std_diamWholeCulture', ...
+    'medianSkelLength','meanSkelLength','stdSkelLength','maxSkelLength','meanRatioAreaLength'};
+T{:, lengthVars} = T{:, lengthVars} .* imageResFactor;
+T.areaImage = T.areaImage .* imageResFactor^2;   % pixels -> um^2
+T.fusionIndex = 100 .* T.fusionIndex;            % fraction -> %
 
-% Calculate derived metric: Area-to-Length ratio
-T_res.overallRatioAreaLength = (T_res.percMyoArea ./ 100) .* T_res.areaImage ./ T_res.totalSkelLength; % myotube area (um^2) / skeleton length (um)
+% Derived metric: myotube area (um^2) / total skeleton length (um)
+T.overallRatioAreaLength = (T.percMyoArea ./ 100) .* T.areaImage ./ T.totalSkelLength;
+
+% Rename features with descriptive names and units
+% (diameters: 2 x distance from skeleton to myotube boundary;
+%  myotube length: longest geodesic path of each skeleton component)
+oldNames = {'fileName', ...
+    'avg_diamWholeCulture','std_diamWholeCulture','max_maxDiam', ...
+    'aveg_meanDiam','std_meanDiam','aveg_maxDiam','std_maxDiam','aveg_stdDiam','std_stdDiam', ...
+    'nFibres','totalSkelLength','medianSkelLength','meanSkelLength','stdSkelLength','maxSkelLength', ...
+    'totalBranches','meanBranches','percMyoArea','meanRatioAreaLength','overallRatioAreaLength', ...
+    'fusionIndex','totalNuclei','nNucleiClusters','meanNucleiPerCluster', ...
+    'meanMyoIntensity','areaImage'};
+newNames = {'Image', ...
+    'MeanDiameter_um','SDDiameter_um','MaxDiameter_um', ...
+    'MeanOfMyotubeMeanDiameters_um','SDOfMyotubeMeanDiameters_um','MeanOfMyotubeMaxDiameters_um', ...
+    'SDOfMyotubeMaxDiameters_um','MeanWithinMyotubeDiameterSD_um','SDOfWithinMyotubeDiameterSD_um', ...
+    'NumberOfMyotubes','TotalSkeletonLength_um','MedianMyotubeLength_um','MeanMyotubeLength_um', ...
+    'SDMyotubeLength_um','LongestMyotube_um', ...
+    'TotalBranches','MeanBranchesPerMyotube','MyotubeCoverage_pct','MeanMyotubeAreaToLength_um', ...
+    'MyotubeAreaToSkeletonLength_um', ...
+    'FusionIndex_pct','TotalNuclei','NuclearClusters','MeanNucleiPerCluster', ...
+    'MeanDesminIntensity_au','ImageArea_um2'};
+T_res = renamevars(T(:, oldNames), oldNames, newNames);
 
 %% 5. Export Results
-% Save detailed features per fibre
-writetable(T_res, fullfile(extractedFeaturesPath, ['features_perFibreIncluded_' date '.xlsx']))
+% Save all features (whole-image values plus per-myotube summaries)
+writetable(T_res, fullfile(extractedFeaturesPath, ['features_allMetrics_' date '.xlsx']))
 
-% Generate and save a summary table focusing on whole-image metrics
-T_wholeImg = T_res(:,[1,4,9,10,16,18,27,20:26]);
-T_wholeImg.largestConnectedSkel = T_res.maxSkelLength;
-writetable(T_wholeImg, fullfile(extractedFeaturesPath, ['features_wholeImg_' date '.xlsx']))
+% Save the whole-image metrics shown in Fig. 3 (E: MeanDiameter_um, F: MyotubeCoverage_pct,
+% G: TotalSkeletonLength_um, H: TotalBranches, I: NuclearClusters, J: MeanNucleiPerCluster,
+% K: FusionIndex_pct)
+wholeImgVars = {'Image','MeanDiameter_um','SDDiameter_um','MaxDiameter_um', ...
+    'MyotubeCoverage_pct','TotalSkeletonLength_um','LongestMyotube_um','TotalBranches', ...
+    'MyotubeAreaToSkeletonLength_um','FusionIndex_pct','TotalNuclei','NuclearClusters', ...
+    'MeanNucleiPerCluster','MeanDesminIntensity_au','ImageArea_um2'};
+writetable(T_res(:, wholeImgVars), fullfile(extractedFeaturesPath, ['features_wholeImage_' date '.xlsx']))
